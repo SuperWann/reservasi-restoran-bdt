@@ -1,0 +1,58 @@
+services:
+
+  pg-master:
+    image: postgres:15
+    container_name: pg-master
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: secret
+      POSTGRES_DB: reservasi_db
+    volumes:
+      - pg-master-data:/var/lib/postgresql/data
+      - ./docker/master/init.sh:/docker-entrypoint-initdb.d/init.sh
+    ports:
+      - "5432:5432"
+    networks:
+      - pg-network
+
+  pg-replica:
+    image: postgres:15
+    container_name: pg-replica
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: secret
+      PGPASSWORD: replpass
+    volumes:
+      - pg-replica-data:/var/lib/postgresql/data
+      - ./docker/replica/setup.sh:/setup.sh
+    ports:
+      - "5433:5432"
+    networks:
+      - pg-network
+    depends_on:
+      - pg-master
+
+  pgpool:
+    image: pgpool/pgpool:latest
+    container_name: pgpool
+    volumes:
+      - ./docker/pgpool/pgpool.conf:/config/pgpool.conf
+      - ./docker/pgpool/pool_hba.conf:/config/pool_hba.conf
+    environment:
+      POSTGRES_USERNAME: postgres
+      POSTGRES_PASSWORD: secret
+    ports:
+      - "5434:5432"
+    networks:
+      - pg-network
+    depends_on:
+      - pg-master
+      - pg-replica
+
+volumes:
+  pg-master-data:
+  pg-replica-data:
+
+networks:
+  pg-network:
+    driver: bridge
